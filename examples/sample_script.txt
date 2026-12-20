@@ -1,0 +1,3 @@
+When we built a local open-source AI avatar to narrate our videos, we had one simple rule: it is totally fine if it looks artificial, just do not make it ugly.
+
+Every word, every blink, and every lip movement in this clip is rendered locally on our own hardware using open-source models, with zero cloud voice or video services.

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run the whole chain. See README.md.
+exec python3 "$(dirname "$0")/narrator/pipeline.py" "$@"
