@@ -2,7 +2,8 @@
 # Smoke test: are the three venvs usable, and does a five-second narrated clip
 # render end to end? Uses only what ships with the repo (examples/portrait.jpg,
 # Chatterbox's built-in voice) plus a background generated with ffmpeg, so it
-# needs no recording, portrait or video of your own.
+# needs no recording, portrait or video of your own. If you have prepared
+# assets/voices/voice.wav, that voice is used instead of the built-in one.
 #
 #   scripts/smoke_test.sh            # full chain: TTS -> Ditto -> mouth fix -> compose
 #   scripts/smoke_test.sh --no-tts   # skip Chatterbox, drive the avatar with a test tone
@@ -13,12 +14,14 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
+usage() { echo "usage: scripts/smoke_test.sh [--no-tts|--checks]" >&2; exit 2; }
+[ $# -le 1 ] || usage
 mode=full
 case "${1:-}" in
   "") ;;
   --no-tts) mode=notts ;;
   --checks) mode=checks ;;
-  *) echo "usage: scripts/smoke_test.sh [--no-tts|--checks]" >&2; exit 2 ;;
+  *) usage ;;
 esac
 
 fails=0
@@ -40,8 +43,14 @@ echo "1. Tools"
 for tool in ffmpeg ffprobe python3; do
   check "$tool on PATH" command -v "$tool"
 done
+# Ditto compiles a small Cython extension on its first run.
+if command -v cc >/dev/null || command -v gcc >/dev/null; then
+  ok "C compiler on PATH"
+else
+  bad "no C compiler (cc or gcc) on PATH, e.g. apt install build-essential"
+fi
 
-echo "2. Virtual environments (scripts/setup.sh creates them)"
+echo "2. Virtual environments (WITH_LATENTSYNC=0 scripts/setup.sh creates them)"
 check ".venv: torch, mediapipe, opencv" \
   .venv/bin/python -c "import torch, mediapipe, cv2, librosa, onnxruntime"
 check ".venv-tts: torch, chatterbox" \
@@ -72,7 +81,7 @@ if [ "$mode" != notts ]; then
 fi
 
 if [ "$fails" -gt 0 ]; then
-  echo "FAILED: $fails check(s). Fix the install (scripts/setup.sh) before rendering."
+  echo "FAILED: $fails check(s). Fix the install (WITH_LATENTSYNC=0 scripts/setup.sh) before rendering."
   exit 1
 fi
 if [ "$mode" = checks ]; then
@@ -127,13 +136,25 @@ if awk -v d="${dur:-0}" 'BEGIN { exit !(d >= 3 && d <= 15) }'; then
 else
   bad "duration '${dur}' s is outside 3-15 s"
 fi
-# The voice must be audible, and the medallion must actually move.
-mean=$(ffmpeg -nostdin -hide_banner -i "$out" -vn -af volumedetect -f null - 2>&1 \
-       | sed -n 's/.*mean_volume: \(-\{0,1\}[0-9.]*\) dB.*/\1/p')
-if awk -v m="${mean:--91}" 'BEGIN { exit !(m > -45) }'; then
-  ok "audio is audible (mean ${mean} dB)"
+# The voice must be audible, and the medallion must actually move. The voice is
+# measured on the narration itself: the finished clip also carries the
+# background tone, which would pass on its own.
+mean_db() {
+  ffmpeg -nostdin -hide_banner -i "$1" -vn -af volumedetect -f null - 2>&1 \
+    | sed -n 's/.*mean_volume: \(-\{0,1\}[0-9.]*\) dB.*/\1/p'
+}
+audible() { awk -v m="${1:--91}" 'BEGIN { exit !(m > -45) }'; }
+voice=$(mean_db "$work/work/narration.wav")
+if audible "$voice"; then
+  ok "narration is audible (mean ${voice} dB)"
 else
-  bad "audio is silent or missing (mean '${mean}' dB)"
+  bad "narration is silent or missing (mean '${voice}' dB in $work/work/narration.wav)"
+fi
+mix=$(mean_db "$out")
+if audible "$mix"; then
+  ok "clip audio is audible (mean ${mix} dB)"
+else
+  bad "clip audio is silent or missing (mean '${mix}' dB)"
 fi
 avatar=$work/work/avatar.mp4
 if [ -s "$avatar" ]; then

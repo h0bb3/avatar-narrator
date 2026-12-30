@@ -26,7 +26,7 @@ Rather than chasing uncanny photorealism with slow full-frame video diffusion, `
 |---|---|---|
 | [Chatterbox Multilingual](https://huggingface.co/ResembleAI/chatterbox) | MIT | Zero-shot English voice cloning from a 30–60 s reference recording (`cfg_weight=0.65`, `exaggeration=0.40`) |
 | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | MIT | Transcription QA with `faster-whisper` (`scripts/asr_check.py`: language + word error rate). The long video also used word-level timestamps to catch extra trailing words and hallucinated non-speech sounds; see WORKFLOW.md |
-| [Ditto TalkingHead](https://github.com/antgroup/ditto-talkinghead) | Apache-2.0 | Audio-driven head motion, blinks, and lip-sync directly in LivePortrait motion space — preserves brushwork |
+| [Ditto TalkingHead](https://github.com/antgroup/ditto-talkinghead) | Apache-2.0 (its bundled InsightFace models: non-commercial research only, see Quickstart step 0) | Audio-driven head motion, blinks, and lip-sync directly in LivePortrait motion space — preserves brushwork |
 | [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe) + CIE Lab (`narrator/mouth_fix.py`) | Apache-2.0 (MediaPipe) + MIT (wrapper) | 245-line CPU inner-mouth pass that fixes Ditto's yellowed open-vowel teeth inside a feathered 20-point inner-lip mask — no diffusion repaint |
 | [FFmpeg](https://ffmpeg.org/legal.html) | GPL/LGPL | Antique-gold beveled medallion overlay, dynamic sidechain ducking, two-pass loudness mastering (`-15.4 LUFS` / `-1.3 dBTP`, 48 kHz stereo AAC) |
 
@@ -38,7 +38,7 @@ Every command below was run in order on an empty clone on 2026-12-30, on the AMD
 
 Nothing here needs an account, a token or a payment. The model weights are downloaded for you by `scripts/setup.sh`.
 
-**Hardware.** A Linux machine with a GPU that PyTorch can use: Ditto peaked at 7.3 GB of GPU memory in our runs.
+**Hardware.** A Linux machine with a GPU that PyTorch can use: Ditto peaked at 7.1–8.2 GB of GPU memory in our runs, so an 8 GB card is borderline.
 
 - **AMD (tested):** Ryzen AI Max+ 395 / Radeon 8060S (gfx1151) with PyTorch's ROCm 7.2 build. The test machine also has ROCm installed system-wide, so we have not confirmed that the PyTorch wheel alone is enough.
 - **NVIDIA (not re-tested):** the `cu130` install line below resolves to `torch 2.14.1+cu130`, but nobody has walked this Quickstart from an empty clone on an NVIDIA card. The RTX 4050 figures under *Measured Performance* come from the original development setup.
@@ -56,7 +56,7 @@ sudo apt install git ffmpeg build-essential
 | What | Size | Lands in | License |
 |---|---|---|---|
 | PyTorch (ROCm build) and the other Python packages, in three virtual environments | 7 GB download (PyTorch alone is 5.8 GB), 18 GB on disk | `.venv`, `.venv-tts`, `.venv-asr` and uv's cache | BSD-style (PyTorch) and others |
-| [Ditto weights](https://huggingface.co/digital-avatar/ditto-talkinghead) | 2.2 GB | `models/ditto/` | The [code](https://github.com/antgroup/ditto-talkinghead) is Apache-2.0. The weights repository states no license: check before commercial use |
+| [Ditto weights](https://huggingface.co/digital-avatar/ditto-talkinghead) | 2.2 GB | `models/ditto/` | Apache-2.0, code and weights repository alike. The weights include InsightFace's face-detection and landmark models, which [InsightFace](https://github.com/deepinsight/insightface#license) releases for non-commercial research only: check before commercial use |
 | [Chatterbox weights](https://huggingface.co/ResembleAI/chatterbox) | 3.0 GB | Hugging Face cache (`~/.cache/huggingface`) | MIT |
 | [Whisper large-v3-turbo, CTranslate2 conversion](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) | 1.6 GB | Hugging Face cache, only when you first run `scripts/asr_check.py` | MIT |
 
@@ -84,7 +84,7 @@ The script is idempotent: if a download breaks, run it again. It can sit for man
 scripts/smoke_test.sh
 ```
 
-It checks the tools, the three environments, that PyTorch sees the GPU and that the weights are there, then renders a five-second clip to `out/smoke/smoke.mp4` with the bundled portrait and the built-in voice. It took 2–3 minutes on the test machine and ends with `PASSED` or a list of what failed. `scripts/smoke_test.sh --checks` skips the render.
+It checks the tools, the three environments, that PyTorch sees the GPU and that the weights are there, then renders a five-second clip to `out/smoke/smoke.mp4` with the bundled portrait and the built-in voice (or your own `assets/voices/voice.wav`, once you have one). It took 2–3 minutes on the test machine and ends with `PASSED` or a list of what failed. `scripts/smoke_test.sh --checks` skips the render.
 
 ### 3. Render a first narrated video
 

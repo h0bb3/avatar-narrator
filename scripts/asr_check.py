@@ -12,7 +12,6 @@ Usage:
 import argparse
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -50,6 +49,9 @@ def main():
     p.add_argument("--ref", default=str(ROOT / "examples" / "sample_script.txt"),
                    help="text the narration should say (default: examples/sample_script.txt)")
     a = p.parse_args()
+    for f in [a.ref, *a.audio]:
+        if not Path(f).is_file():
+            p.error(f"file not found: {f}")
     ref = Path(a.ref).read_text()
     m = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=8)
     for f in a.audio:

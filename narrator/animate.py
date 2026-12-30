@@ -33,8 +33,9 @@ from pathlib import Path
 
 # MediaPipe must be imported before PyTorch. With torch loaded first (measured
 # with torch 2.14.1+rocm7.2 and mediapipe 0.10.21), MediaPipe logs at debug
-# verbosity: about 45 lines per frame, tens of thousands per clip. GLOG_v=0
-# has the same effect and also covers callers that import torch themselves.
+# verbosity: about 45 lines per frame, tens of thousands per clip. Starting
+# Python with GLOG_v=0 in the environment had the same effect with torch first;
+# setting it here, after a caller has already imported torch, is untested.
 os.environ.setdefault("GLOG_v", "0")
 import mediapipe  # noqa: F401,E402
 

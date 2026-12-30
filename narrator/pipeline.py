@@ -25,7 +25,18 @@ ROOT = Path(__file__).resolve().parents[1]
 VENV_MAIN = Path(os.environ.get("AVATAR_VENV", ROOT / ".venv"))
 VENV_TTS = Path(os.environ.get("AVATAR_VENV_TTS", ROOT / ".venv-tts"))
 DEFAULT_IMAGE = ROOT / "assets" / "portrait.png"
-DITTO_CFG = ROOT / "models" / "ditto" / "ditto_cfg" / "v0.4_hubert_cfg_pytorch.pkl"
+SETUP_HINT = "run `WITH_LATENTSYNC=0 scripts/setup.sh` first"
+# One file from each part of what setup.sh fetches for Ditto: the config, the
+# source checkout and the big weights download (its last files are the aux models).
+DITTO_FILES = [
+    ROOT / "models" / "ditto" / "ditto_cfg" / "v0.4_hubert_cfg_pytorch.pkl",
+    ROOT / "third_party" / "ditto-talkinghead" / "stream_pipeline_offline.py",
+    ROOT / "models" / "ditto" / "ditto_pytorch" / "aux_models" / "face_landmarker.task",
+]
+LATENTSYNC_FILES = [
+    Path(os.environ.get("AVATAR_VENV_LATENTSYNC", ROOT / ".venv-latentsync")) / "bin" / "python",
+    ROOT / "third_party" / "LatentSync" / "checkpoints" / "latentsync_unet.pt",
+]
 
 
 def die(msg: str) -> None:
@@ -40,9 +51,15 @@ def preflight(a: argparse.Namespace) -> None:
     venvs = [VENV_MAIN] + ([VENV_TTS] if a.script else [])
     for venv in venvs:
         if not (venv / "bin" / "python").exists():
-            die(f"{venv} is missing: run `WITH_LATENTSYNC=0 scripts/setup.sh` first")
-    if not DITTO_CFG.exists():
-        die(f"Ditto weights are missing ({DITTO_CFG}): run scripts/setup.sh first")
+            die(f"{venv} is missing: {SETUP_HINT}")
+    for f in DITTO_FILES:
+        if not f.exists():
+            die(f"Ditto is not fully installed ({f} is missing): {SETUP_HINT}")
+    if a.lipsync == "latentsync":
+        for f in LATENTSYNC_FILES:
+            if not f.exists():
+                die(f"--lipsync latentsync needs the optional LatentSync install ({f} is "
+                    "missing): run `scripts/setup.sh` without WITH_LATENTSYNC=0")
     inputs = {"--video": a.video, "--image": a.image,
               "--script": a.script, "--audio": a.audio, "--voice-ref": a.voice_ref}
     for flag, value in inputs.items():

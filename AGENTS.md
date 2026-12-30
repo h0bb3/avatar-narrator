@@ -11,7 +11,7 @@ Facts that are not obvious from the code. Keep them current when you change what
 
 ## Traps
 
-- **Import MediaPipe before PyTorch.** With `torch` (2.14.1+rocm7.2) imported first, MediaPipe 0.10.21 logs at debug verbosity, about 45 lines per frame. `narrator/animate.py` imports `mediapipe` at the top and sets `GLOG_v=0` for that reason. `GLOG_minloglevel` does not help.
+- **Import MediaPipe before PyTorch.** With `torch` (2.14.1+rocm7.2) imported first, MediaPipe 0.10.21 logs at debug verbosity, about 45 lines per frame. `narrator/animate.py` imports `mediapipe` at the top for that reason. Starting Python with `GLOG_v=0` in the environment also worked; `GLOG_minloglevel` does not help.
 - The main venv has `numpy < 2` (MediaPipe 0.10.21 pins it), not NumPy 2.
 - Ditto builds a Cython extension with `pyximport` on its first run, so a C compiler is a prerequisite, and it writes to `~/.pyxbld`.
 - Installing PyTorch's ROCm wheel (5.8 GB) can take many minutes in uv's "resolve" step with no output. It is not hung.

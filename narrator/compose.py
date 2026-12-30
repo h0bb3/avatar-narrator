@@ -214,6 +214,7 @@ def compose(
     The output is as long as the avatar (narration) track, preserving the
     background video's frame rate and stereo 48 kHz ambience.
     """
+    Path(output).resolve().parent.mkdir(parents=True, exist_ok=True)
     W, H = video_size(background)
     aw, ah = video_size(avatar)
     d = int(round(min(W, H) * size_frac / 2) * 2)

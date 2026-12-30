@@ -14,10 +14,10 @@ cd "$(dirname "$0")/.."
 UV=${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}
 
 missing=()
-for tool in git ffmpeg ffprobe; do
+for tool in git ffmpeg ffprobe python3; do
   command -v "$tool" >/dev/null || missing+=("$tool")
 done
-[ -x "$UV" ] || missing+=("uv (https://docs.astral.sh/uv/)")
+command -v "$UV" >/dev/null || missing+=("uv (https://docs.astral.sh/uv/)")
 # Ditto compiles a small Cython extension on its first run.
 command -v cc >/dev/null || command -v gcc >/dev/null || missing+=("a C compiler (e.g. apt install build-essential)")
 if [ ${#missing[@]} -gt 0 ]; then
