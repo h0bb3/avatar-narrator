@@ -14,7 +14,7 @@ Facts that are not obvious from the code. Keep them current when you change what
 - **Import MediaPipe before PyTorch.** With `torch` (2.14.1+rocm7.2) imported first, MediaPipe 0.10.21 logs at debug verbosity, about 45 lines per frame. `narrator/animate.py` imports `mediapipe` at the top for that reason. Starting Python with `GLOG_v=0` in the environment also worked; `GLOG_minloglevel` does not help.
 - The main venv has `numpy < 2` (MediaPipe 0.10.21 pins it), not NumPy 2.
 - Ditto builds a Cython extension with `pyximport` on its first run, so a C compiler is a prerequisite, and it writes to `~/.pyxbld`.
-- Installing PyTorch's ROCm wheel (5.8 GB) can take many minutes in uv's "resolve" step with no output. It is not hung.
+- Installing PyTorch's ROCm wheel (5.8 GB) prints nothing for many minutes while it downloads, and once uv's "resolve" step alone took 17 minutes. It is not hung.
 - `examples/portrait.jpg` is a public-domain painting. Never commit a real person's portrait or voice: `assets/portrait.*`, `assets/voices/*` and the audio/video extensions are gitignored for that reason.
 
 ## Publishing

@@ -51,7 +51,7 @@ sudo apt install git ffmpeg build-essential
 
 (That line was not run in the test: the machine already had the packages.)
 
-**Disk and download.** About 12 GB is downloaded and about 23 GB of disk is used. On our connection the install took 51 minutes, nearly all of it download.
+**Disk and download.** About 12 GB is downloaded and about 23 GB of disk is used. On our connection a full install took 33 and 51 minutes in two runs, nearly all of it download.
 
 | What | Size | Lands in | License |
 |---|---|---|---|
@@ -176,7 +176,7 @@ Same AMD box, this time following the Quickstart above from an empty clone. Anot
 
 | Stage | Measured | Compared with the table above |
 |---|---|---|
-| `scripts/setup.sh` | 51 min from nothing, 11.5 min with a warm uv package cache | not measured before |
+| `scripts/setup.sh` | 33 and 51 min from nothing (two runs), 11.5 min with a warm uv package cache | not measured before |
 | Chatterbox TTS | 3.8–3.9 min / video min (+11–29 s model load) | within range |
 | Ditto animation | 12.8–13.5 min / video min, 7.1–7.3 GB peak | about 30 % slower; memory within range |
 | `mouth_fix.py` (CPU) | 6.7–10.0 s per 15–18 s clip | about 20 % slower per second of video |
