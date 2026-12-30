@@ -4,7 +4,8 @@ Backend
 -------
 chatterbox  Resemble AI Chatterbox Multilingual (MIT), English mode with
             zero-shot voice cloning from assets/voices/voice.wav (or an
-            explicit --voice-ref).
+            explicit --voice-ref). Without either, Chatterbox's own built-in
+            voice is used, so a first test needs no recording.
 
 Long scripts are split into sentences and generated one by one (Chatterbox
 is trained on short utterances and drifts on long ones), micro-faded at the
@@ -111,13 +112,18 @@ def synthesize(
     backend: str = "chatterbox",
     **kw,
 ) -> dict:
-    if voice_ref is None:
-        if not DEFAULT_VOICE_REF.exists():
-            raise FileNotFoundError(
-                f"Reference voice not found at {DEFAULT_VOICE_REF}; "
-                "pass --voice-ref or prepare assets/voices/voice.wav with scripts/prepare_voice.py"
-            )
+    if voice_ref is None and DEFAULT_VOICE_REF.exists():
         voice_ref = str(DEFAULT_VOICE_REF)
+    if voice_ref is None:
+        print(
+            f"tts: no --voice-ref and no {DEFAULT_VOICE_REF.relative_to(DEFAULT_VOICE_REF.parents[2])}: "
+            "using Chatterbox's built-in voice (prepare your own with scripts/prepare_voice.py)",
+            flush=True,
+        )
+    elif not Path(voice_ref).is_file():
+        raise FileNotFoundError(f"voice reference not found: {voice_ref}")
+    else:
+        print(f"tts: cloning the voice in {voice_ref}", flush=True)
     t0 = time.time()
     tts = ChatterboxTTS()
     t_load = time.time() - t0
@@ -137,6 +143,7 @@ def synthesize(
         "load_s": round(t_load, 1),
         "gen_s": round(t_gen, 1),
         "audio_s": round(len(audio) / tts.sr, 1),
+        "voice": "cloned" if voice_ref else "built-in",
     }
 
 
@@ -148,7 +155,8 @@ def main() -> None:
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--text")
     src.add_argument("--text-file")
-    p.add_argument("--voice-ref", help="30-60 s clean English reference WAV (default: assets/voices/voice.wav)")
+    p.add_argument("--voice-ref", help="30-60 s clean English reference WAV (default: "
+                   "assets/voices/voice.wav if it exists, else Chatterbox's built-in voice)")
     p.add_argument("--exaggeration", type=float, default=0.40)
     p.add_argument("--cfg-weight", type=float, default=0.65)
     p.add_argument("--seed", type=int, default=3)

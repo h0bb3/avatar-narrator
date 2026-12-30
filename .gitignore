@@ -9,5 +9,7 @@ work/
 *.wav
 *.mp4
 *.mp3
-# voice recordings are private and stay local
+*.m4a
+# voice recordings and your own portrait are private and stay local
 assets/voices/*
+assets/portrait.*

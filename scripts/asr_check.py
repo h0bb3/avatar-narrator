@@ -1,7 +1,15 @@
 """Intelligibility check: transcribe English narration with Whisper
 (large-v3-turbo, CPU) and report detected language and word error rate against
-examples/noatun_en.txt. Runs in .venv-asr (faster-whisper). Audio is decoded
-with ffmpeg because PyAV in that venv is incompatible."""
+a reference text (default: examples/sample_script.txt). Runs in .venv-asr
+(faster-whisper). Audio is decoded with ffmpeg because PyAV in that venv is
+incompatible. The first run downloads the Whisper model (~1.6 GB) to the
+Hugging Face cache.
+
+Usage:
+    .venv-asr/bin/python scripts/asr_check.py out/demo/narration.wav
+    .venv-asr/bin/python scripts/asr_check.py --ref my_script.txt take1.wav take2.wav
+"""
+import argparse
 import re
 import subprocess
 import sys
@@ -35,12 +43,23 @@ def wer(ref, hyp):
     return d[len(h)] / max(len(r), 1)
 
 
-m = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=8)
-ref = (ROOT / "examples" / "noatun_en.txt").read_text()
-for f in sys.argv[1:]:
-    audio = load(f)
-    _, info = m.transcribe(audio, language=None)
-    segs, _ = m.transcribe(audio, language="en", task="transcribe")
-    hyp = " ".join(s.text.strip() for s in segs)
-    print(f"{Path(f).name}: detected={info.language} p={info.language_probability:.2f} "
-          f"WER={wer(ref, hyp):.2f}\n   {hyp}", flush=True)
+def main():
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("audio", nargs="+", help="narration file(s) to transcribe")
+    p.add_argument("--ref", default=str(ROOT / "examples" / "sample_script.txt"),
+                   help="text the narration should say (default: examples/sample_script.txt)")
+    a = p.parse_args()
+    ref = Path(a.ref).read_text()
+    m = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=8)
+    for f in a.audio:
+        audio = load(f)
+        _, info = m.transcribe(audio, language=None)
+        segs, _ = m.transcribe(audio, language="en", task="transcribe")
+        hyp = " ".join(s.text.strip() for s in segs)
+        print(f"{Path(f).name}: detected={info.language} p={info.language_probability:.2f} "
+              f"WER={wer(ref, hyp):.2f}\n   {hyp}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

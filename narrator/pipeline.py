@@ -25,6 +25,33 @@ ROOT = Path(__file__).resolve().parents[1]
 VENV_MAIN = Path(os.environ.get("AVATAR_VENV", ROOT / ".venv"))
 VENV_TTS = Path(os.environ.get("AVATAR_VENV_TTS", ROOT / ".venv-tts"))
 DEFAULT_IMAGE = ROOT / "assets" / "portrait.png"
+DITTO_CFG = ROOT / "models" / "ditto" / "ditto_cfg" / "v0.4_hubert_cfg_pytorch.pkl"
+
+
+def die(msg: str) -> None:
+    sys.exit(f"narrate: {msg}")
+
+
+def preflight(a: argparse.Namespace) -> None:
+    """Fail in the first second, not after minutes of model loading."""
+    for tool in ("ffmpeg", "ffprobe"):
+        if not shutil.which(tool):
+            die(f"`{tool}` not found on PATH (install FFmpeg first)")
+    venvs = [VENV_MAIN] + ([VENV_TTS] if a.script else [])
+    for venv in venvs:
+        if not (venv / "bin" / "python").exists():
+            die(f"{venv} is missing: run `WITH_LATENTSYNC=0 scripts/setup.sh` first")
+    if not DITTO_CFG.exists():
+        die(f"Ditto weights are missing ({DITTO_CFG}): run scripts/setup.sh first")
+    inputs = {"--video": a.video, "--image": a.image,
+              "--script": a.script, "--audio": a.audio, "--voice-ref": a.voice_ref}
+    for flag, value in inputs.items():
+        if value and not Path(value).is_file():
+            hint = ""
+            if flag == "--image" and Path(value) == DEFAULT_IMAGE:
+                hint = (" (put your portrait there, or try the bundled one: "
+                        "--image examples/portrait.jpg)")
+            die(f"{flag} file not found: {value}{hint}")
 
 
 def run_stage(venv: Path, module: str, *args: str) -> float:
@@ -43,7 +70,8 @@ def main() -> None:
     src.add_argument("--script", help="manuscript as a text file")
     src.add_argument("--audio", help="ready narration (wav/mp3), skips TTS")
     p.add_argument("--video", required=True, help="background video")
-    p.add_argument("--voice-ref", help="reference recording for English voice cloning (default: assets/voices/voice.wav)")
+    p.add_argument("--voice-ref", help="reference recording for English voice cloning (default: "
+                   "assets/voices/voice.wav if it exists, else Chatterbox's built-in voice)")
     p.add_argument("--seed", default="3", help="TTS seed (change it if a take has artefacts)")
     p.add_argument("--image", default=str(DEFAULT_IMAGE), help="portrait to animate")
     p.add_argument("--corner", default="br", choices=["br", "bl", "tr", "tl"])
@@ -62,6 +90,10 @@ def main() -> None:
     p.add_argument("--workdir", default=None)
     p.add_argument("-o", "--out", required=True)
     a = p.parse_args()
+    preflight(a)
+    # AMD ROCm: without this MIOpen searches convolution kernels for minutes on
+    # the first run. Harmless on NVIDIA. Set MIOPEN_FIND_MODE yourself to override.
+    os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
 
     out = Path(a.out).resolve()
     work = Path(a.workdir or out.with_suffix("")).resolve()
@@ -88,7 +120,6 @@ def main() -> None:
     t["animate_s"] = run_stage(VENV_MAIN, "animate", *anim_args)
     if a.lipsync == "latentsync":
         synced = work / "avatar_latentsync.mp4"
-        os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
         t["lipsync_s"] = run_stage(VENV_MAIN, "lipsync_latentsync", "--video", str(avatar),
                                    "--audio", str(wav), "-o", str(synced))
         avatar = synced

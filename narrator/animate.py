@@ -31,6 +31,13 @@ import sys
 import time
 from pathlib import Path
 
+# MediaPipe must be imported before PyTorch. With torch loaded first (measured
+# with torch 2.14.1+rocm7.2 and mediapipe 0.10.21), MediaPipe logs at debug
+# verbosity: about 45 lines per frame, tens of thousands per clip. GLOG_v=0
+# has the same effect and also covers callers that import torch themselves.
+os.environ.setdefault("GLOG_v", "0")
+import mediapipe  # noqa: F401,E402
+
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]

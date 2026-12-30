@@ -1,11 +1,29 @@
 #!/usr/bin/env bash
 # Set up avatar-narrator on a GPU machine: third-party repos, model weights and
 # one venv per stage. Idempotent. Usage:
-#   scripts/setup.sh            # ROCm (AMD gfx1151 / RDNA 3.5)
-#   TORCH_INDEX=https://download.pytorch.org/whl/cu130 scripts/setup.sh   # NVIDIA
+#   WITH_LATENTSYNC=0 scripts/setup.sh            # ROCm (AMD gfx1151 / RDNA 3.5)
+#   WITH_LATENTSYNC=0 TORCH_INDEX=https://download.pytorch.org/whl/cu130 scripts/setup.sh   # NVIDIA
+# Without WITH_LATENTSYNC=0 the optional LatentSync stage is installed too
+# (one more venv plus its weights).
+#
+# Downloads about 12 GB (a 5.8 GB PyTorch wheel, 2.2 GB Ditto weights, 3.0 GB
+# Chatterbox weights, the rest Python packages) and uses about 23 GB of disk,
+# uv's package cache included. No Hugging Face account or token is needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 UV=${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}
+
+missing=()
+for tool in git ffmpeg ffprobe; do
+  command -v "$tool" >/dev/null || missing+=("$tool")
+done
+[ -x "$UV" ] || missing+=("uv (https://docs.astral.sh/uv/)")
+# Ditto compiles a small Cython extension on its first run.
+command -v cc >/dev/null || command -v gcc >/dev/null || missing+=("a C compiler (e.g. apt install build-essential)")
+if [ ${#missing[@]} -gt 0 ]; then
+  printf 'setup.sh: missing prerequisite: %s\n' "${missing[@]}" >&2
+  exit 1
+fi
 TORCH_INDEX=${TORCH_INDEX:-https://download.pytorch.org/whl/rocm7.2}
 TORCH_VER=${TORCH_VER:-2.14.1}
 PY=${PY:-3.12}
@@ -34,12 +52,18 @@ VIRTUAL_ENV=$PWD/.venv $UV pip install \
 [ -d .venv-tts ] || $UV venv -p "$PY" .venv-tts
 VIRTUAL_ENV=$PWD/.venv-tts $UV pip install "torch==$TORCH_VER" torchaudio --index-url "$TORCH_INDEX"
 VIRTUAL_ENV=$PWD/.venv-tts $UV pip install --no-deps chatterbox-tts==0.1.7 s3tokenizer==0.2.0
-C=$(mktemp); echo "torch==$TORCH_VER" > "$C"
+C=$(mktemp); trap 'rm -f "$C"' EXIT; echo "torch==$TORCH_VER" > "$C"
 VIRTUAL_ENV=$PWD/.venv-tts $UV pip install -c "$C" --extra-index-url "$TORCH_INDEX" \
   --index-strategy unsafe-best-match \
   "numpy<2" librosa==0.11.0 onnx transformers==5.2.0 diffusers==0.29.0 \
   resemble-perth conformer==0.3.2 safetensors spacy-pkuseg pykakasi==2.3.0 \
   pyloudnorm omegaconf soundfile huggingface_hub einops tqdm
+
+# Chatterbox weights (3.0 GB) go to the Hugging Face cache (~/.cache/huggingface),
+# where Chatterbox looks for them; fetching them here keeps the first render
+# from starting with a silent multi-gigabyte download.
+$HF ResembleAI/chatterbox ve.pt t3_mtl23ls_v2.safetensors s3gen.pt \
+  grapheme_mtl_merged_expanded_v1.json conds.pt Cangjie5_TC.json
 
 # --- optional: LatentSync 1.6 (mouth repaint, needs ~18 GB GPU memory) --------
 if [ "${WITH_LATENTSYNC:-1}" = 1 ]; then
@@ -61,4 +85,4 @@ fi
 [ -d .venv-asr ] || $UV venv -p "$PY" .venv-asr
 VIRTUAL_ENV=$PWD/.venv-asr $UV pip install faster-whisper
 
-echo "setup done"
+echo "setup done. Check it with: scripts/smoke_test.sh"
